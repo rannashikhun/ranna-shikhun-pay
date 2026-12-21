@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Free GitHub Pages works only for a public repository, so skip while private.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
