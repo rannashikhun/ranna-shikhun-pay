@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+:root {
+  --rs-primary: #1B4D24;
+  --rs-primary-dark: #143A1B;
+  --rs-accent: #B92B27;
+  --rs-gold: #D4A017;
+}
+
+body {
+  font-family: 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+  background: #FAFAF8;
+  color: #1a1a1a;
+}
+
+.font-display-bn {
+  font-family: 'Noto Serif Bengali', 'Hind Siliguri', serif;
+}
