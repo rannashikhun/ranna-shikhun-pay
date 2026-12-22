@@ -1,3 +1,4 @@
+import { formatContact } from '../auth-id';
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, Check, CheckCircle2, Copy, Crown, Phone, ShieldCheck } from 'lucide-react';
 import { go } from '../App';
@@ -84,7 +85,7 @@ export function PayView({ plan, profile, payInfo }: { plan: Plan; profile: Profi
           </div>
           <div className="px-5 py-4 text-sm space-y-2">
             <p className="text-gray-600">
-              অ্যাকাউন্ট: <span className="font-semibold text-gray-900 break-all">{profile.email || profile.displayName}</span>
+              অ্যাকাউন্ট: <span className="font-semibold text-gray-900 break-all">{(profile.email && formatContact(profile.email)) || profile.displayName}</span>
             </p>
             <p className="flex items-start gap-2 text-xs text-gray-500 leading-relaxed pt-2 border-t border-dashed border-gray-200">
               <ShieldCheck className="w-4 h-4 text-[color:var(--rs-primary)] shrink-0" />

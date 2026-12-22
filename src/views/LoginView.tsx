@@ -5,18 +5,19 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
 } from 'firebase/auth';
-import { Lock, Mail } from 'lucide-react';
+import { Lock, UserRound } from 'lucide-react';
+import { looksLikePhone, resolveAuthIdentifier } from '../auth-id';
 import { auth } from '../firebase';
 
 const ERRORS: Record<string, string> = {
-  'auth/invalid-credential': 'ইমেইল বা পাসওয়ার্ড মেলেনি।',
-  'auth/wrong-password': 'ইমেইল বা পাসওয়ার্ড মেলেনি।',
-  'auth/user-not-found': 'এই ইমেইলে কোনো অ্যাকাউন্ট নেই। আগে অ্যাপে অ্যাকাউন্ট খুলুন।',
-  'auth/invalid-email': 'সঠিক ইমেইল লিখুন।',
+  'auth/invalid-credential': 'ইমেইল/মোবাইল নম্বর বা পাসওয়ার্ড মেলেনি।',
+  'auth/wrong-password': 'ইমেইল/মোবাইল নম্বর বা পাসওয়ার্ড মেলেনি।',
+  'auth/user-not-found': 'এই ইমেইল বা নম্বরে কোনো অ্যাকাউন্ট নেই। আগে অ্যাপে অ্যাকাউন্ট খুলুন।',
+  'auth/invalid-email': 'সঠিক ইমেইল অথবা মোবাইল নম্বর লিখুন।',
   'auth/too-many-requests': 'অনেকবার চেষ্টা হয়েছে, একটু পরে আবার চেষ্টা করুন।',
   'auth/network-request-failed': 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
   'auth/popup-closed-by-user': 'Google লগইন বন্ধ করা হয়েছে।',
-  'auth/unauthorized-domain': 'এই ঠিকানা থেকে Google লগইন এখনো চালু হয়নি। ইমেইল দিয়ে লগইন করুন।',
+  'auth/unauthorized-domain': 'এই ঠিকানা থেকে Google লগইন এখনো চালু হয়নি। ইমেইল বা মোবাইল নম্বর দিয়ে লগইন করুন।',
 };
 
 const msg = (e: unknown) => ERRORS[(e as { code?: string })?.code || ''] || 'লগইন করা যায়নি, আবার চেষ্টা করুন।';
@@ -67,19 +68,24 @@ export function LoginView() {
       </button>
 
       <div className="flex items-center gap-3 my-5 text-xs text-gray-400">
-        <span className="flex-1 h-px bg-gray-200" /> অথবা ইমেইল <span className="flex-1 h-px bg-gray-200" />
+        <span className="flex-1 h-px bg-gray-200" /> অথবা ইমেইল / মোবাইল নম্বর <span className="flex-1 h-px bg-gray-200" />
       </div>
 
       <form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          run(() => signInWithEmailAndPassword(auth, email.trim(), password));
+          const raw = email.trim();
+          if (!raw.includes('@') && !looksLikePhone(raw)) {
+            setError('সঠিক ইমেইল অথবা মোবাইল নম্বর লিখুন।');
+            return;
+          }
+          run(() => signInWithEmailAndPassword(auth, resolveAuthIdentifier(raw).authEmail, password));
         }}
       >
         <div className="relative">
-          <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input type="email" required autoComplete="email" placeholder="ইমেইল" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
+          <UserRound className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input type="text" inputMode="email" required autoComplete="username" placeholder="ইমেইল অথবা মোবাইল নম্বর" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
         </div>
         <div className="relative">
           <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -98,8 +104,12 @@ export function LoginView() {
               setError('আগে আপনার ইমেইল লিখুন।');
               return;
             }
+            if (!email.includes('@')) {
+              setError('মোবাইল নম্বরের অ্যাকাউন্টের পাসওয়ার্ড ভুলে গেলে এডমিনের সাথে যোগাযোগ করুন।');
+              return;
+            }
             run(async () => {
-              await sendPasswordResetEmail(auth, email.trim());
+              await sendPasswordResetEmail(auth, email.trim().toLowerCase());
               setInfo('পাসওয়ার্ড বদলানোর লিংক আপনার ইমেইলে পাঠানো হয়েছে।');
             });
           }}
