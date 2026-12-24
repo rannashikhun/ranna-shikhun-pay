@@ -11,6 +11,9 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 
+const BN = '০১২৩৪৫৬৭৮৯';
+export const bn = (v: number | string) => String(v).replace(/\d/g, (d) => BN[Number(d)]);
+
 export type PlanTier = 'basic' | 'standard' | 'pro';
 
 export interface Plan {
@@ -60,20 +63,50 @@ const NAMES: Record<MethodKey, MethodName> = { bkash: 'বিকাশ', nagad: 
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
+/** "১ মাস", "৩ মাস", "১ বছর" from a plan's length in days. */
+export function durationText(days: number): string {
+  if (days >= 360) {
+    const y = Math.round(days / 365) || 1;
+    return `${bn(y)} বছর`;
+  }
+  if (days >= 28) return `${bn(Math.round(days / 30) || 1)} মাস`;
+  return `${bn(days)} দিন`;
+}
+
+/** Whole months in a plan (at least 1), for the price per month. */
+export const planMonths = (days: number) => Math.max(1, Math.round(days / 30.4));
+
+/** The plans shown when the plan list can't be read or holds no paid plan. Same ids as in subscriptionPlans. */
+export const DEFAULT_PLANS: Plan[] = [
+  { id: 'standard', name: 'মাসিক', tier: 'standard', priceAmount: 49, durationDays: 30, recipeLimit: 10, accentColor: 'green', orderIndex: 2 },
+  { id: 'quarterly', name: '৩ মাসের', tier: 'standard', priceAmount: 129, durationDays: 90, recipeLimit: 30, accentColor: 'gold', orderIndex: 3 },
+  { id: 'pro', name: '৬ মাসের', tier: 'pro', priceAmount: 239, durationDays: 180, recipeLimit: 60, accentColor: 'red', orderIndex: 4 },
+  { id: 'yearly', name: 'বার্ষিক', tier: 'pro', priceAmount: 399, durationDays: 365, recipeLimit: 150, accentColor: 'gold', orderIndex: 5 },
+].map((p) => ({
+  ...(p as Omit<Plan, 'priceLabel' | 'durationLabel' | 'subtitle' | 'features'>),
+  priceLabel: `${bn(p.priceAmount)} টাকা`,
+  durationLabel: durationText(p.durationDays),
+  subtitle: '',
+  features: [],
+}));
+
 /** Paid plans only (the free plan needs nothing here), in their set order. */
 export async function loadPlans(): Promise<Plan[]> {
-  const snap = await getDocs(collection(db, 'subscriptionPlans'));
-  return snap.docs
+  const snap = await getDocs(collection(db, 'subscriptionPlans')).catch(() => null);
+  const plans = (snap?.docs || [])
     .map((d) => {
       const x = d.data();
+      const priceAmount = num(x.priceAmount);
+      const durationDays = num(x.durationDays, 30);
       return {
         id: d.id,
         name: str(x.name),
         tier: (['basic', 'standard', 'pro'].includes(x.tier) ? x.tier : 'standard') as PlanTier,
-        priceLabel: str(x.priceLabel),
-        priceAmount: num(x.priceAmount),
-        durationLabel: str(x.durationLabel),
-        durationDays: num(x.durationDays, 30),
+        // Worked out from the numbers, so a price or length changed in the admin app never shows an old label.
+        priceLabel: `${bn(priceAmount)} টাকা`,
+        priceAmount,
+        durationLabel: durationText(durationDays),
+        durationDays,
         recipeLimit: num(x.recipeLimit, x.tier === 'pro' ? 25 : 10),
         subtitle: str(x.subtitle),
         features: Array.isArray(x.features) ? x.features.map(str).filter(Boolean) : [],
@@ -83,7 +116,8 @@ export async function loadPlans(): Promise<Plan[]> {
       };
     })
     .filter((p) => p.isActive && p.tier !== 'basic' && p.priceAmount > 0)
-    .sort((a, b) => a.orderIndex - b.orderIndex);
+    .sort((a, b) => a.orderIndex - b.orderIndex || a.durationDays - b.durationDays);
+  return plans.length ? plans : DEFAULT_PLANS;
 }
 
 /** Where to send money: bKash and Nagad numbers from siteSettings/main, Rocket and bank from siteSettings/siteExtras. */
@@ -197,8 +231,6 @@ export async function submitOrder(params: {
   return orderId;
 }
 
-const BN = '০১২৩৪৫৬৭৮৯';
-export const bn = (v: number | string) => String(v).replace(/\d/g, (d) => BN[Number(d)]);
 
 export function dateBn(t?: Timestamp): string {
   const d = t?.toDate?.();
